@@ -1,0 +1,374 @@
+-- Custom UI Wrapper (replaces ChilliLibrary)
+-- Excludes: Halloween, Instant, Instant V2
+-- Go to Egg: Walk, Teleport
+-- Go Back: Step Instant, Fast Tween, Walk
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local LocalPlayer = Players.LocalPlayer
+
+-- Plug your game-specific functions/targets here
+local Handlers = {
+	GoToEgg = {
+		Walk = function()
+			-- e.g. pathfind/move character to active egg
+		end,
+		Teleport = function()
+			-- e.g. teleport HRP to active egg
+		end,
+	},
+	GoBack = {
+		StepInstant = function()
+			-- e.g. short-hop/step teleport back to base
+		end,
+		FastTween = function()
+			-- e.g. high-speed TweenService move back to base
+		end,
+		Walk = function()
+			-- e.g. walk back to base
+		end,
+	},
+	-- Add any other non-excluded features from your full script here
+	ExtraFeatures = {
+		-- { Type = "Toggle", Name = "Example Toggle", Default = false, Callback = function(v) end },
+		-- { Type = "Button", Name = "Example Action", Callback = function() end },
+	},
+}
+
+local CustomUI = {}
+CustomUI.__index = CustomUI
+
+local function makeDraggable(dragHandle, targetFrame)
+	local dragging = false
+	local dragInput, dragStart, startPos
+
+	dragHandle.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPos = targetFrame.Position
+
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end)
+
+	dragHandle.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			dragInput = input
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if input == dragInput and dragging then
+			local delta = input.Position - dragStart
+			targetFrame.Position = UDim2.new(
+				startPos.X.Scale,
+				startPos.X.Offset + delta.X,
+				startPos.Y.Scale,
+				startPos.Y.Offset + delta.Y
+			)
+		end
+	end)
+end
+
+function CustomUI.new(titleText)
+	local parentGui = LocalPlayer:WaitForChild("PlayerGui")
+	local existing = parentGui:FindFirstChild("CustomEggHubUI")
+	if existing then
+		existing:Destroy()
+	end
+
+	local screenGui = Instance.new("ScreenGui")
+	screenGui.Name = "CustomEggHubUI"
+	screenGui.ResetOnSpawn = false
+	screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	screenGui.Parent = parentGui
+
+	-- Toggle pill for mobile / quick reopen
+	local toggleBtn = Instance.new("TextButton")
+	toggleBtn.Name = "ToggleButton"
+	toggleBtn.Size = UDim2.fromOffset(110, 34)
+	toggleBtn.Position = UDim2.new(0, 16, 0.5, -17)
+	toggleBtn.BackgroundColor3 = Color3.fromRGB(24, 26, 33)
+	toggleBtn.TextColor3 = Color3.fromRGB(240, 244, 255)
+	toggleBtn.Font = Enum.Font.GothamBold
+	toggleBtn.TextSize = 13
+	toggleBtn.Text = titleText or "Egg Hub"
+	toggleBtn.Parent = screenGui
+	Instance.new("UICorner", toggleBtn).CornerRadius = UDim.new(0, 8)
+	local toggleStroke = Instance.new("UIStroke", toggleBtn)
+	toggleStroke.Color = Color3.fromRGB(78, 168, 255)
+	toggleStroke.Thickness = 1.2
+
+	-- Main window
+	local main = Instance.new("Frame")
+	main.Name = "MainWindow"
+	main.Size = UDim2.fromOffset(520, 340)
+	main.Position = UDim2.new(0.5, -260, 0.5, -170)
+	main.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
+	main.BorderSizePixel = 0
+	main.Parent = screenGui
+	Instance.new("UICorner", main).CornerRadius = UDim.new(0, 12)
+	local mainStroke = Instance.new("UIStroke", main)
+	mainStroke.Color = Color3.fromRGB(48, 56, 74)
+	mainStroke.Thickness = 1.2
+
+	-- Top bar
+	local topBar = Instance.new("Frame")
+	topBar.Size = UDim2.new(1, 0, 0, 42)
+	topBar.BackgroundColor3 = Color3.fromRGB(22, 25, 34)
+	topBar.BorderSizePixel = 0
+	topBar.Parent = main
+	Instance.new("UICorner", topBar).CornerRadius = UDim.new(0, 12)
+
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(1, -90, 1, 0)
+	title.Position = UDim2.fromOffset(14, 0)
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.GothamBold
+	title.TextSize = 15
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextColor3 = Color3.fromRGB(245, 248, 255)
+	title.Text = titleText or "Egg Hub"
+	title.Parent = topBar
+
+	local closeBtn = Instance.new("TextButton")
+	closeBtn.Size = UDim2.fromOffset(28, 28)
+	closeBtn.Position = UDim2.new(1, -36, 0.5, -14)
+	closeBtn.BackgroundColor3 = Color3.fromRGB(185, 52, 64)
+	closeBtn.TextColor3 = Color3.new(1, 1, 1)
+	closeBtn.Font = Enum.Font.GothamBold
+	closeBtn.TextSize = 13
+	closeBtn.Text = "X"
+	closeBtn.Parent = topBar
+	Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 6)
+
+	local minBtn = Instance.new("TextButton")
+	minBtn.Size = UDim2.fromOffset(28, 28)
+	minBtn.Position = UDim2.new(1, -70, 0.5, -14)
+	minBtn.BackgroundColor3 = Color3.fromRGB(40, 46, 60)
+	minBtn.TextColor3 = Color3.new(1, 1, 1)
+	minBtn.Font = Enum.Font.GothamBold
+	minBtn.TextSize = 14
+	minBtn.Text = "-"
+	minBtn.Parent = topBar
+	Instance.new("UICorner", minBtn).CornerRadius = UDim.new(0, 6)
+
+	makeDraggable(topBar, main)
+
+	-- Sidebar tabs
+	local sidebar = Instance.new("Frame")
+	sidebar.Size = UDim2.new(0, 138, 1, -52)
+	sidebar.Position = UDim2.fromOffset(10, 48)
+	sidebar.BackgroundColor3 = Color3.fromRGB(20, 23, 30)
+	sidebar.BorderSizePixel = 0
+	sidebar.Parent = main
+	Instance.new("UICorner", sidebar).CornerRadius = UDim.new(0, 8)
+
+	local sideLayout = Instance.new("UIListLayout", sidebar)
+	sideLayout.Padding = UDim.new(0, 6)
+	sideLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	local sidePad = Instance.new("UIPadding", sidebar)
+	sidePad.PaddingTop = UDim.new(0, 8)
+	sidePad.PaddingLeft = UDim.new(0, 8)
+	sidePad.PaddingRight = UDim.new(0, 8)
+
+	-- Content area
+	local contentHolder = Instance.new("Frame")
+	contentHolder.Size = UDim2.new(1, -164, 1, -52)
+	contentHolder.Position = UDim2.fromOffset(156, 48)
+	contentHolder.BackgroundTransparency = 1
+	contentHolder.Parent = main
+
+	local self = setmetatable({
+		ScreenGui = screenGui,
+		Main = main,
+		Sidebar = sidebar,
+		ContentHolder = contentHolder,
+		Pages = {},
+		TabButtons = {},
+		ActivePage = nil,
+	}, CustomUI)
+
+	closeBtn.Activated:Connect(function()
+		main.Visible = false
+	end)
+	minBtn.Activated:Connect(function()
+		main.Visible = not main.Visible
+	end)
+	toggleBtn.Activated:Connect(function()
+		main.Visible = not main.Visible
+	end)
+
+	return self
+end
+
+function CustomUI:CreateTab(name)
+	local btn = Instance.new("TextButton")
+	btn.Name = name .. "Tab"
+	btn.Size = UDim2.new(1, 0, 0, 34)
+	btn.BackgroundColor3 = Color3.fromRGB(30, 35, 46)
+	btn.TextColor3 = Color3.fromRGB(215, 222, 236)
+	btn.Font = Enum.Font.GothamSemibold
+	btn.TextSize = 13
+	btn.Text = name
+	btn.Parent = self.Sidebar
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 7)
+
+	local page = Instance.new("ScrollingFrame")
+	page.Name = name .. "Page"
+	page.Size = UDim2.fromScale(1, 1)
+	page.BackgroundTransparency = 1
+	page.ScrollBarThickness = 4
+	page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	page.CanvasSize = UDim2.new()
+	page.Visible = false
+	page.Parent = self.ContentHolder
+
+	local layout = Instance.new("UIListLayout", page)
+	layout.Padding = UDim.new(0, 10)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+
+	local tabObj = { Button = btn, Page = page }
+	self.Pages[name] = tabObj
+
+	btn.Activated:Connect(function()
+		self:SelectTab(name)
+	end)
+
+	if not self.ActivePage then
+		self:SelectTab(name)
+	end
+
+	return tabObj
+end
+
+function CustomUI:SelectTab(name)
+	for tabName, tabObj in pairs(self.Pages) do
+		local selected = (tabName == name)
+		tabObj.Page.Visible = selected
+		tabObj.Button.BackgroundColor3 = selected and Color3.fromRGB(56, 128, 214) or Color3.fromRGB(30, 35, 46)
+		tabObj.Button.TextColor3 = selected and Color3.new(1, 1, 1) or Color3.fromRGB(215, 222, 236)
+	end
+	self.ActivePage = name
+end
+
+function CustomUI:CreateSection(tabObj, titleText)
+	local frame = Instance.new("Frame")
+	frame.Name = titleText .. "Section"
+	frame.Size = UDim2.new(1, -4, 0, 0)
+	frame.AutomaticSize = Enum.AutomaticSize.Y
+	frame.BackgroundColor3 = Color3.fromRGB(22, 26, 35)
+	frame.BorderSizePixel = 0
+	frame.Parent = tabObj.Page
+	Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 8)
+
+	local stroke = Instance.new("UIStroke", frame)
+	stroke.Color = Color3.fromRGB(44, 52, 68)
+	stroke.Thickness = 1
+
+	local layout = Instance.new("UIListLayout", frame)
+	layout.Padding = UDim.new(0, 6)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+
+	local pad = Instance.new("UIPadding", frame)
+	pad.PaddingTop = UDim.new(0, 8)
+	pad.PaddingBottom = UDim.new(0, 8)
+	pad.PaddingLeft = UDim.new(0, 8)
+	pad.PaddingRight = UDim.new(0, 8)
+
+	local header = Instance.new("TextLabel")
+	header.Size = UDim2.new(1, 0, 0, 22)
+	header.BackgroundTransparency = 1
+	header.Font = Enum.Font.GothamBold
+	header.TextSize = 13
+	header.TextXAlignment = Enum.TextXAlignment.Left
+	header.TextColor3 = Color3.fromRGB(122, 190, 255)
+	header.Text = titleText
+	header.LayoutOrder = 0
+	header.Parent = frame
+
+	return frame
+end
+
+function CustomUI:AddButton(section, label, callback)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1, 0, 0, 32)
+	btn.BackgroundColor3 = Color3.fromRGB(34, 41, 56)
+	btn.TextColor3 = Color3.fromRGB(240, 244, 255)
+	btn.Font = Enum.Font.GothamMedium
+	btn.TextSize = 13
+	btn.Text = label
+	btn.Parent = section
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+
+	btn.Activated:Connect(function()
+		if typeof(callback) == "function" then
+			task.spawn(pcall, callback)
+		end
+	end)
+	return btn
+end
+
+function CustomUI:AddToggle(section, label, defaultValue, callback)
+	local state = defaultValue == true
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1, 0, 0, 32)
+	btn.Font = Enum.Font.GothamMedium
+	btn.TextSize = 13
+	btn.Parent = section
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+
+	local function refresh()
+		btn.BackgroundColor3 = state and Color3.fromRGB(38, 122, 82) or Color3.fromRGB(34, 41, 56)
+		btn.TextColor3 = Color3.fromRGB(240, 244, 255)
+		btn.Text = string.format("%s: %s", label, state and "ON" or "OFF")
+	end
+
+	refresh()
+	btn.Activated:Connect(function()
+		state = not state
+		refresh()
+		if typeof(callback) == "function" then
+			task.spawn(pcall, callback, state)
+		end
+	end)
+	return btn
+end
+
+-- Build UI
+local ui = CustomUI.new("Custom Egg Hub")
+local mainTab = ui:CreateTab("Main")
+
+-- Go to Egg: Walk & Teleport ONLY
+local goToEggSection = ui:CreateSection(mainTab, "Go to Egg")
+ui:AddButton(goToEggSection, "Walk", Handlers.GoToEgg.Walk)
+ui:AddButton(goToEggSection, "Teleport", Handlers.GoToEgg.Teleport)
+
+-- Go Back: Step Instant, Fast Tween & Walk ONLY
+local goBackSection = ui:CreateSection(mainTab, "Go Back")
+ui:AddButton(goBackSection, "Step Instant", Handlers.GoBack.StepInstant)
+ui:AddButton(goBackSection, "Fast Tween", Handlers.GoBack.FastTween)
+ui:AddButton(goBackSection, "Walk", Handlers.GoBack.Walk)
+
+-- Optional extra features (excluding Halloween, Instant, Instant V2)
+if #Handlers.ExtraFeatures > 0 then
+	local extraSection = ui:CreateSection(mainTab, "Other")
+	for _, item in ipairs(Handlers.ExtraFeatures) do
+		local lower = string.lower(tostring(item.Name or ""))
+		if not (lower:find("halloween") or lower == "instant" or lower:find("instant v2")) then
+			if item.Type == "Toggle" then
+				ui:AddToggle(extraSection, item.Name, item.Default, item.Callback)
+			else
+				ui:AddButton(extraSection, item.Name, item.Callback)
+			end
+		end
+	end
+end
